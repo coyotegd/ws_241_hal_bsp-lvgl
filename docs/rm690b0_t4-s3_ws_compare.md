@@ -4,7 +4,7 @@
 
 This document provides a comprehensive comparison of the RM690B0 AMOLED display driver implementations across three repositories:
 
-1. **ws_241_rm690b0** (Waveshare 2.41" AMOLED) - Current Repository
+1. **ws_241_hal** (Waveshare 2.41" AMOLED) - Current Repository
 2. **t4-s3_hal_bsp-lvgl** (LilyGo T4-S3 with LVGL/BSP)
 3. **LilyGo T-Display S3** (Referenced as source inspiration)
 
@@ -19,9 +19,9 @@ This document provides a comprehensive comparison of the RM690B0 AMOLED display 
 
 ## 1. Repository Overview
 
-### 1.1 ws_241_rm690b0 (Waveshare 2.41" AMOLED)
+### 1.1 ws_241_hal (Waveshare 2.41" AMOLED)
 
-**Repository**: `coyotegd/ws_241_rm690b0`
+**Repository**: `coyotegd/ws_241_hal`
 **Hardware**: Waveshare 2.41" AMOLED Display Board
 **Controller**: RM690B0 (450×600 AMOLED)
 **Focus**: Standalone driver development with minimal abstraction
@@ -63,7 +63,7 @@ This document provides a comprehensive comparison of the RM690B0 AMOLED display 
 
 ### 2.1 File Structure
 
-| Aspect | ws_241_rm690b0 | t4-s3_hal_bsp-lvgl |
+| Aspect | ws_241_hal | t4-s3_hal_bsp-lvgl |
 | :--- | :--- | :--- |
 | **Lines of Code** | ~360 lines (rm690b0.c) | ~716 lines (rm690b0.c) |
 | **Header Complexity** | Simple (89 lines) | Extended (100 lines) |
@@ -72,7 +72,7 @@ This document provides a comprehensive comparison of the RM690B0 AMOLED display 
 
 ### 2.2 Core Driver Features
 
-#### Waveshare ws_241_rm690b0 (Features)
+#### Waveshare ws_241_hal (Features)
 
 ```c
 // Simple synchronous API
@@ -142,7 +142,7 @@ void rm690b0_register_power_callback(rm690b0_power_cb_t cb, void *user_ctx);
 
 ## 3. Initialization Sequence Comparison
 
-### 3.1 Waveshare ws_241_rm690b0 Initialization
+### 3.1 Waveshare ws_241_hal Initialization
 
 ```c
 esp_err_t rm690b0_init(const rm690b0_config_t *config) {
@@ -207,7 +207,7 @@ Both use ESP-IDF's `SPI_TRANS_VARIABLE_CMD | SPI_TRANS_VARIABLE_ADDR` flags.
 
 ### 4.2 Pixel Data Transfer
 
-#### Waveshare ws_241_rm690b0 (Data Transfer)
+#### Waveshare ws_241_hal (Data Transfer)
 
 ```c
 esp_err_t rm690b0_write_pixels(const uint16_t *data, size_t pixel_count) {
@@ -273,7 +273,7 @@ static void rm690b0_task(void *arg) {
 
 Both implementations discovered that the RM690B0 controller has internal memory larger than the physical display, requiring empirical offset tuning.
 
-### 5.1 Waveshare ws_241_rm690b0 (Offsets)
+### 5.1 Waveshare ws_241_hal (Offsets)
 
 ```c
 void rm690b0_set_rotation(uint8_t rotation) {
@@ -321,7 +321,7 @@ void rm690b0_set_rotation(rm690b0_rotation_t rot) {
 
 ## 6. Power Management
 
-### 6.1 Waveshare ws_241_rm690b0 (Power)
+### 6.1 Waveshare ws_241_hal (Power)
 
 **Power Delivery**:
 
@@ -354,7 +354,7 @@ void rm690b0_register_power_callback(rm690b0_power_cb_t cb, void *user_ctx);
 
 ## 7. Touch Controller Integration
 
-### 7.1 Waveshare ws_241_rm690b0 (Touch)
+### 7.1 Waveshare ws_241_hal (Touch)
 
 **Touch IC**: FT6336U
 **Integration**: Separate component (`ft6336u`)
@@ -384,7 +384,7 @@ bool ft6336u_is_touched(void);
 
 ## 8. Advanced Features Comparison
 
-| Feature | ws_241_rm690b0 | t4-s3_hal_bsp-lvgl | Notes |
+| Feature | ws_241_hal | t4-s3_hal_bsp-lvgl | Notes |
 | :--- | :--- | :--- | :--- |
 | **Async Operations** | ❌ No | ✅ Yes | T4-S3 has dedicated flush task |
 | **LVGL Integration** | ❌ No | ✅ Yes | T4-S3 has BSP + lv_ui component |
@@ -404,7 +404,7 @@ bool ft6336u_is_touched(void);
 
 ## 9. Implementation Philosophy Differences
 
-### 9.1 Waveshare ws_241_rm690b0: Educational & Minimal
+### 9.1 Waveshare ws_241_hal: Educational & Minimal
 
 **Goals**:
 
@@ -459,7 +459,7 @@ bool ft6336u_is_touched(void);
 
 ### 10.1 Documentation
 
-| Aspect | ws_241_rm690b0 | t4-s3_hal_bsp-lvgl |
+| Aspect | ws_241_hal | t4-s3_hal_bsp-lvgl |
 | :--- | :--- | :--- |
 | **README Quality** | ⭐⭐⭐⭐⭐ Excellent | ⭐⭐⭐⭐ Good |
 | **Code Comments** | ⭐⭐⭐⭐⭐ Extensive | ⭐⭐⭐ Moderate |
@@ -512,7 +512,7 @@ if (ret != ESP_OK && s_error_cb) {
 
 ## 11. Use Case Recommendations
 
-### When to Use ws_241_rm690b0
+### When to Use ws_241_hal
 
 ✅ **Best For**:
 
@@ -660,7 +660,7 @@ The RM690B0 implementations across the Waveshare ws_241 and LilyGo T4-S3 platfor
 
 ### Repositories
 
-- **ws_241_rm690b0**: <https://github.com/coyotegd/ws_241_rm690b0>
+- **ws_241_hal**: <https://github.com/coyotegd/ws_241_hal>
 - **t4-s3_hal_bsp-lvgl**: <https://github.com/coyotegd/t4-s3_hal_bsp-lvgl>
 
 ### Datasheets

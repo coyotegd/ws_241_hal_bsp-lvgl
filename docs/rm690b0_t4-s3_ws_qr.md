@@ -8,7 +8,7 @@
 
 | Repository | Hardware | Focus | Code Size | SPI Speed |
 | :--- | :--- | :--- | :--- | :--- |
-| **ws_241_rm690b0** | Waveshare 2.41" | Educational | ~360 lines | 40 MHz |
+| **ws_241_hal** | Waveshare 2.41" | Educational | ~360 lines | 40 MHz |
 | **t4-s3_hal_bsp-lvgl** | LilyGo T4-S3 | Production | ~716 lines | 80 MHz |
 | **LilyGo T-Display S3** | LilyGo T-Display | Reference | N/A | N/A |
 
@@ -60,7 +60,7 @@ Both implementations use:
 
 ## Use Case Selection
 
-### Choose ws_241_rm690b0 if you need
+### Choose ws_241_hal if you need
 
 - ✅ Learning display driver development
 - ✅ Understanding QSPI protocol
@@ -115,7 +115,7 @@ Both implementations use:
 
 ## Quick Stats
 
-| Metric | ws_241_rm690b0 | t4-s3_hal_bsp-lvgl |
+| Metric | ws_241_hal | t4-s3_hal_bsp-lvgl |
 | :--- | :--- | :--- |
 | **Total Code Lines** | ~360 | ~716 |
 | **Public Functions** | 8 | 18+ |

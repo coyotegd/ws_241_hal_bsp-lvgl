@@ -60,6 +60,12 @@ esp_err_t ws_241_hal_get_imu_data(qmi_data_t *data);
 // --- Interface ---
 
 /**
+ * @brief Register a callback for rotation events (e.g., Boot Button press)
+ * @param cb Function pointer to call with new rotation index (0-3)
+ */
+void ws_241_hal_register_rotation_callback(void (*cb)(uint8_t));
+
+/**
  * @brief Initialize all hardware components on the Waveshare 2.41 board.
  * 
  * This function handles the power-up sequence, bus initialization, and 

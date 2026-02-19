@@ -12,12 +12,68 @@
 
 static const char *TAG = "rm690b0";
 
+// --- Async Worker Definitions ---
+typedef struct {
+    uint16_t x, y, w, h;
+    const void *data;
+    rm690b0_done_cb_t cb;
+    void *user_ctx;
+} flush_request_t;
+
+static QueueHandle_t s_flush_queue = NULL;
+static TaskHandle_t s_flush_task_handle = NULL;
+static const int FLUSH_QUEUE_SIZE = 3;
+
 // --- Internal Global Config ---
 static rm690b0_config_t g_conf;
 static spi_device_handle_t spi_handle;
 
-// --- Internal Transaction buffers ---
-DRAM_ATTR static uint8_t s_caset_data[4];
+// Blocking Wrapper
+esp_err_t rm690b0_draw_bitmap(uint16_t x, uint16_t y, uint16_t w, uint16_t h, const uint16_t *data) {
+    // 1. Set Drawing Window
+    rm690b0_set_window(x, y, x + w - 1, y + h - 1);
+    // 2. Send Pixel Data
+    return rm690b0_write_pixels(data, (size_t)w * h);
+}
+
+// Async Function
+void rm690b0_draw_bitmap_async(uint16_t x, uint16_t y, uint16_t w, uint16_t h, const void *data, rm690b0_done_cb_t cb, void *user_ctx) {
+    if (s_flush_queue) {
+        flush_request_t req;
+        req.x = x;
+        req.y = y;
+        req.w = w;
+        req.h = h;
+        req.data = data;
+        req.cb = cb;
+        req.user_ctx = user_ctx;
+        
+        // Push to queue, block if full (inherent flow control)
+        xQueueSend(s_flush_queue, &req, portMAX_DELAY);
+    } else {
+        ESP_LOGE(TAG, "Flush Task not initialized!");
+        if (cb) cb(user_ctx); // Fallback so LVGL doesn't hang
+    }
+}
+
+// Worker Task
+static void rm690b0_task(void *arg) {
+    flush_request_t req;
+    while (1) {
+        if (xQueueReceive(s_flush_queue, &req, portMAX_DELAY)) {
+            // Execute the blocking transfer in this task
+            rm690b0_draw_bitmap(req.x, req.y, req.w, req.h, (const uint16_t *)req.data);
+            
+            // Notify completion
+            if (req.cb) {
+                req.cb(req.user_ctx);
+            }
+        }
+    }
+}
+
+
+static uint8_t s_caset_data[4];
 DRAM_ATTR static uint8_t s_raset_data[4];
 
 // Current display dimensions 
@@ -56,47 +112,62 @@ static void rm_send_cmd(uint8_t cmd, const uint8_t *data, size_t len) {
 
 // Send rotation command
 void rm690b0_set_rotation(uint8_t rotation) {
+    // Do NOT call rm690b0_wait_for_flush() here — it causes a deadlock when LVGL
+    // is running because LVGL continuously refills the queue.
+    // The caller must clear the screen first (rm690b0_fill_screen), which acquires
+    // the SPI bus and naturally serialises against the async worker task.
+
     uint8_t madctl = 0;
     s_rotation = rotation;
+
     switch (rotation) {
-        case 0: // Landscape (USB Bottom) - Default
+        case 0: // Landscape (USB Bottom)
             madctl = 0xA0; // MV, MY
             current_width = 600;
             current_height = 450;
-            offset_x = 0; 
-            offset_y = 16; 
+            offset_x = 0;
+            offset_y = 16;
             break;
 
-        case 1: // Portrait (USB Right) - CCW 90
+        case 1: // Portrait (USB Right)
             madctl = 0xC0; // MY, MX
-            current_width = 450; 
+            current_width = 450;
             current_height = 600;
-            offset_x = 14; 
-            offset_y = 0; 
+            offset_x = 14;
+            offset_y = 0;
             break;
-            
-        case 2: // Landscape (USB Top) - CCW 180
+
+        case 2: // Landscape (USB Top)
             madctl = 0x60; // MV, MX
             current_width = 600;
             current_height = 450;
-            offset_x = 0; 
+            offset_x = 0;
             offset_y = 14;
             break;
-            
-        case 3: // Portrait (USB Left) - CCW 270
-            madctl = 0x00; // Native
+
+        case 3: // Portrait (USB Left) - Native
+            madctl = 0x00;
             current_width = 450;
             current_height = 600;
-            offset_x = 16; 
+            offset_x = 16;
             offset_y = 0;
             break;
     }
-    ESP_LOGI(TAG, "Set Rotation %d: %dx%d (OffX:%d OffY:%d)", rotation, current_width, current_height, offset_x, offset_y);
+    ESP_LOGI(TAG, "Set Rotation %d: %dx%d (OffX:%d OffY:%d) MADCTL:0x%02X",
+             rotation, current_width, current_height, offset_x, offset_y, madctl);
     rm_send_cmd(0x36, &madctl, 1);
 }
 
 uint8_t rm690b0_get_rotation(void) {
     return s_rotation;
+}
+
+uint16_t rm690b0_get_width(void) {
+    return current_width;
+}
+
+uint16_t rm690b0_get_height(void) {
+    return current_height;
 }
 
 esp_err_t rm690b0_set_window(uint16_t x1, uint16_t y1, uint16_t x2, uint16_t y2) {
@@ -207,10 +278,15 @@ esp_err_t rm690b0_init(const rm690b0_config_t *config) {
     rm_send_cmd(0x24, (uint8_t[]){0x80}, 1);
     rm_send_cmd(0x5A, (uint8_t[]){0x51}, 1);
     rm_send_cmd(0x5B, (uint8_t[]){0x2E}, 1);
+    
+    // Fix: Force exit user command mode before continuing
     rm_send_cmd(0xFE, (uint8_t[]){0x00}, 1);
     
     rm_send_cmd(0x3A, (uint8_t[]){0x55}, 1); // COLMOD 16bit
-    
+
+    // Default startup orientation: Rotation 0 (Landscape, USB Bottom)
+    rm690b0_set_rotation(0);
+
     rm_send_cmd(0xC2, NULL, 0); 
     vTaskDelay(pdMS_TO_TICKS(10));
     
@@ -221,15 +297,18 @@ esp_err_t rm690b0_init(const rm690b0_config_t *config) {
     rm_send_cmd(0x11, NULL, 0); // Sleep Out
     vTaskDelay(pdMS_TO_TICKS(120));
 
-    // Force default rotation to match software state or reset it
-    // If not set, mismatch between s_rotation and HW state can occur
-    rm690b0_set_rotation(0); 
-
     rm_send_cmd(0x29, NULL, 0); // Display On
     vTaskDelay(pdMS_TO_TICKS(120));
+
     
     rm_send_cmd(0x51, (uint8_t[]){0xFF}, 1); // Brightness Max
     
+    // Create Flush Worker Task and Queue
+    if (s_flush_queue == NULL) {
+        s_flush_queue = xQueueCreate(FLUSH_QUEUE_SIZE, sizeof(flush_request_t));
+        xTaskCreatePinnedToCore(rm690b0_task, "rm690b0_task", 4096, NULL, 5, &s_flush_task_handle, 0); // Core 0
+    }
+
     ESP_LOGI(TAG, "RM690B0 Init Complete.");
     return ESP_OK;
 }

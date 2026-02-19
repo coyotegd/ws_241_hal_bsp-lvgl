@@ -111,12 +111,12 @@ static void power_button_task(void *pvParameters) {
                     rm690b0_init(&g_disp_conf);     // Re-Init Display Driver
 
                     // VISUAL CONFIRMATION: Fill screen Green to indicate Wake
-                    rm690b0_fill_screen(0x07E0); // Bright Green
-                    vTaskDelay(pdMS_TO_TICKS(1500)); // Hold for 1.5 seconds
+                    // rm690b0_fill_screen(0x07E0); // Bright Green
+                    // vTaskDelay(pdMS_TO_TICKS(1500)); // Hold for 1.5 seconds
 
                     // Restore Test Pattern (Boxes)
                     ESP_LOGI(TAG, "Restoring Test Pattern...");
-                    rm690b0_run_test_pattern();
+                    // rm690b0_run_test_pattern();
 
                     // Debounce after wake
 
@@ -129,20 +129,34 @@ static void power_button_task(void *pvParameters) {
     }
 }
 
+// --- Callback Registry for Higher Layers (BSP) ---
+static void (*s_rotation_cb)(uint8_t rotation) = NULL;
+
+void ws_241_hal_register_rotation_callback(void (*cb)(uint8_t)) {
+    s_rotation_cb = cb;
+}
+
 static void boot_button_click_cb(void *arg, void *usr_data) {
     uint8_t r = rm690b0_get_rotation();
 
-    // User confirmed Rotation 1 is CCW.
-    // So we want the sequence 0 -> 1 -> 2 -> 3.
-    // This is simply (r + 1) % 4.
+    // Rotate 0->1->2->3
     r = (r + 1) % 4;
 
     ESP_LOGI(TAG, "Boot Button Pressed: Rotating Screen to %d", r);
+
+    // 1. Clear screen to black FIRST (matches t4-s3 hal_mgr_set_rotation pattern).
+    //    fill_screen acquires the SPI bus, which blocks until the async worker task
+    //    finishes its current transfer — a safe, non-deadlocking sync point.
+    rm690b0_fill_screen(0x0000);
+
+    // 2. Update HAL/Hardware rotation (MADCTL)
     rm690b0_set_rotation(r);
     ft6336u_set_rotation(r);
-    // Explicitly clear screen to remove artifacts from previous orientation
-    rm690b0_fill_screen(RM_COLOR_BLACK);
-    rm690b0_run_test_pattern();
+
+    // 3. Notify BSP/LVGL to update resolution
+    if (s_rotation_cb) {
+        s_rotation_cb(r);
+    }
 }
 
 static adc_oneshot_unit_handle_t g_adc_handle = NULL;

@@ -78,6 +78,40 @@ rm690b0_display_on();
 rm690b0_display_off();
 ```
 
+### Rotation Mapping (Current, Verified)
+
+Startup default is now **Rotation 0**.
+
+| Rotation | USB Side | Orientation | Degrees |
+| :--- | :--- | :--- | :--- |
+| `0` | Bottom | Landscape | `0°` |
+| `1` | Right | Portrait | `90°` |
+| `2` | Top | Landscape (Inverted) | `180°` |
+| `3` | Left | Portrait (Inverted) | `270°` |
+
+Notes:
+- Rotation is cycled by Boot button in sequence: `0 -> 1 -> 2 -> 3 -> 0`.
+- RM690B0 MADCTL handles physical scan orientation.
+- LVGL is synchronized by updating display resolution (`lv_display_set_resolution`) and invalidating the active screen.
+
+### Display/LVGL Integration Notes (What fixed startup skew and bad rotations)
+
+The final stable behavior came from aligning the ws_241 path with the working t4-s3 approach:
+
+1. **No double-rotation**
+    - Avoid software rotation transforms in LVGL (`lv_display_set_rotation`) while also rotating hardware MADCTL.
+    - Keep hardware as the source of physical rotation; LVGL tracks active width/height.
+
+2. **Resolution sync on rotation**
+    - On rotation change, update LVGL canvas with `lv_display_set_resolution()` and force redraw (`lv_obj_invalidate(lv_screen_active())`).
+
+3. **Safe rotation sequencing**
+    - Clear screen before applying new rotation to avoid visual artifacts.
+    - Avoid queue-drain wait loops in rotation path that can deadlock with continuous LVGL flush traffic.
+
+4. **Startup skew fix**
+    - After UI objects are created, call display sync once so first visible frame uses the correct dimensions.
+
 ---
 
 ## 🕒 PCF85063A (RTC Driver)

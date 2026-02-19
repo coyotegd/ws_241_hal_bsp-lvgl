@@ -36,6 +36,9 @@ typedef struct {
     spi_host_device_t host_id;
 } rm690b0_config_t;
 
+// Async Flush callback type
+typedef void (*rm690b0_done_cb_t)(void *user_ctx);
+
 /**
  * @brief Initialize the RM690B0 display driver.
  * Assumes SPI bus is already initialized.
@@ -50,9 +53,27 @@ esp_err_t rm690b0_init(const rm690b0_config_t *config);
 esp_err_t rm690b0_set_window(uint16_t x1, uint16_t y1, uint16_t x2, uint16_t y2);
 
 /**
- * @brief Write raw pixel data to the display
+ * @brief Write raw pixel data to the currently set window (blocking)
  */
 esp_err_t rm690b0_write_pixels(const uint16_t *data, size_t pixel_count);
+
+/**
+ * @brief Draw a bitmap to the display (blocking wrapper)
+ */
+esp_err_t rm690b0_draw_bitmap(uint16_t x, uint16_t y, uint16_t w, uint16_t h, const uint16_t *data);
+
+/**
+ * @brief Draw a bitmap asynchronously using a worker task (non-blocking)
+ * queues the drawing operation and returns immediately.
+ * @param x X coordinate (top-left)
+ * @param y Y coordinate (top-left)
+ * @param w Width
+ * @param h Height
+ * @param data Pixel data (RGB565)
+ * @param cb Callback function to execute when drawing completes (e.g., lv_display_flush_ready)
+ * @param user_ctx Context pointer passed to the callback (e.g., lv_display_t*)
+ */
+void rm690b0_draw_bitmap_async(uint16_t x, uint16_t y, uint16_t w, uint16_t h, const void *data, rm690b0_done_cb_t cb, void *user_ctx);
 
 /**
  * @brief Fill the screen with a solid color
@@ -77,9 +98,30 @@ void rm690b0_set_rotation(uint8_t rotation);
 uint8_t rm690b0_get_rotation(void);
 
 /**
+ * @brief Get the current display width (changes with rotation)
+ */
+uint16_t rm690b0_get_width(void);
+
+/**
+ * @brief Get the current display height (changes with rotation)
+ */
+uint16_t rm690b0_get_height(void);
+
+/**
  * @brief Run the built-in test pattern sequence (blocking)
  */
 void rm690b0_run_test_pattern(void);
+
+/**
+ * @brief Draw a bitmap to a specific area of the screen
+ * @param x Start X coordinate
+ * @param y Start Y coordinate
+ * @param w Width of the bitmap
+ * @param h Height of the bitmap
+ * @param data Pointer to the pixel data (RGB565)
+ * @return ESP_OK on success
+ */
+esp_err_t rm690b0_draw_bitmap(uint16_t x, uint16_t y, uint16_t w, uint16_t h, const uint16_t *data);
 
 #ifdef __cplusplus
 }

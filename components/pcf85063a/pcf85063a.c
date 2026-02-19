@@ -123,7 +123,6 @@ esp_err_t pcf85063a_set_time(const struct tm *timeinfo) {
     if (!g_rtc_dev) return ESP_ERR_INVALID_STATE;
 
     uint8_t data[8];
-    uint8_t reg = REG_SECONDS; // Starting address
     // We send START, ADDR, then DATA. ESP-IDF i2c_master_transmit takes buffer.
     // The first byte of buffer is NOT register address if using write_to_device helper
     // But i2c_master_transmit(dev, data, len) sends raw bytes. 

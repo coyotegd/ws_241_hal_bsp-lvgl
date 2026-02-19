@@ -27,9 +27,17 @@ dependencies:
     source:
       type: idf
     version: 5.5.1
+  lvgl/lvgl:
+    component_hash: 184e532558c1c45fefed631f3e235423d22582aafb4630f3e8885c35281a49ae
+    dependencies: []
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 9.5.0
 direct_dependencies:
 - espressif/button
 - idf
-manifest_hash: 03dc2d455c832e0cfbcc522227c37e104cbfccc2247eb9571ece260fda314c56
+- lvgl/lvgl
+manifest_hash: b313bc35ec8e90c4ba17410d510774cd16d362d37f0e1e94c62d829b4848dddc
 target: esp32s3
 version: 2.0.0

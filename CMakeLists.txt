@@ -3,4 +3,4 @@
 cmake_minimum_required(VERSION 3.16)
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
-project(ws_241_rm690b0)
+project(ws_241_hal_bsp-lvgl)
